@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fil"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Daily Medicine Reminder</title>
+<style>
+:root{--bg:#f1f9fb;--card:#fff;--tx:#12303a;--mut:#5d7a85;--pri:#0e9f8e;--blue:#2a8fd8;--red:#e5484d;--org:#f59e0b;--grn:#22b573;--bd:#d6eaf0;--gray:#c5d3d8}
+body.dark{--bg:#0b1a20;--card:#12272f;--tx:#e6f3f6;--mut:#8fb0ba;--bd:#1f3a45;--gray:#3a525c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,Roboto,sans-serif;font-size:16px}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:linear-gradient(135deg,#0e9f8e,#2a8fd8);color:#fff;padding:14px 16px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:17px;letter-spacing:.5px}
+#clk{font-size:13px;opacity:.9;margin-top:2px}
+#view{flex:1;overflow-y:auto;padding:14px 14px 20px}
+nav{display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--bd)}
+nav button{flex:1;min-width:62px;border:0;background:none;color:var(--mut);padding:8px 2px;font-size:10px}
+nav button b{display:block;font-size:20px;font-weight:400}
+nav button.on{color:var(--pri);font-weight:700}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:12px;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+h2{font-size:18px;margin:4px 0 10px}h3{margin:0 0 6px;font-size:17px}
+.mut{color:var(--mut);font-size:14px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.btn{border:0;background:var(--pri);color:#fff;padding:11px 16px;border-radius:14px;font-size:15px;font-weight:600}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:11px}.btn.ghost{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
+.btn.red{background:var(--red)}.btn.blue{background:var(--blue)}.btn.org{background:var(--org)}.btn.big{width:100%;padding:15px;font-size:17px;margin-bottom:12px}
+.tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;color:#fff}
+.taken{background:var(--grn)}.pending,.upcoming{background:var(--blue)}.skipped{background:var(--org)}.missed{background:var(--red)}.none{background:var(--gray)}
+.big-n{font-size:34px;font-weight:800;color:var(--pri)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid .card{margin:0;text-align:center}
+.bar{height:10px;border-radius:8px;background:var(--bd);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--pri)}
+.al{padding:8px 12px;border-radius:12px;color:#fff;font-size:13px;font-weight:700;margin-top:6px}
+.al.red{background:var(--red)}.al.org{background:var(--org)}.al.blue{background:var(--blue)}
+input,select,textarea{width:100%;padding:11px;border-radius:12px;border:1.5px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px;margin:4px 0 8px}
+label{font-size:13px;color:var(--mut)}
+#modal{display:none;position:fixed;inset:0;background:#0008;align-items:center;justify-content:center;padding:18px;z-index:9}
+.mbox{background:var(--card);border-radius:20px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto}
+.mbox .row{justify-content:flex-end;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#12303a;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;display:none;z-index:10}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal div{aspect-ratio:1;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.cal .h{background:none;color:var(--mut);aspect-ratio:auto;font-size:11px}.cal .sel{outline:3px solid var(--tx)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px}
+.sw{position:relative;width:48px;height:28px;flex:none}.sw input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:2}
+.sw span{position:absolute;inset:0;background:var(--gray);border-radius:20px;transition:.2s}.sw span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--pri)}.sw input:checked+span:before{transform:translateX(20px)}
+ul.b{margin:6px 0;padding-left:20px;line-height:1.5}
+</style></head><body>
+<div id="app"><header><h1>💊 MY DAILY MEDICINE REMINDER</h1><div id="clk"></div></header>
+<div id="view"></div>
+<nav id="nav"></nav></div>
+<div id="modal"></div><div id="toast"></div>
+<script>
+const hasN=typeof Native!=='undefined';
+const $=id=>document.getElementById(id);
+const p2=n=>String(n).padStart(2,'0');
+const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dkey=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const tmin=t=>+t.slice(0,2)*60+ +t.slice(3);
+const f12=t=>{const h=+t.slice(0,2);return ((h+11)%12+1)+':'+t.slice(3)+' '+(h<12?'AM':'PM')};
+const fdur=ms=>ms?Math.floor(ms/60000)+':'+p2(Math.floor(ms/1000)%60):'—';
+const ftime=ts=>ts?new Date(ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'—';
+const DISCLAIMER="Ang mga impormasyong ito ay pangkalahatang kaalaman lamang. Inumin ang mga gamot ayon sa reseta ng doktor. Huwag baguhin ang dosage o ihinto ang gamot nang walang payo ng doktor.";
+const DEF=[
+["LOSARTAN","07:00","Gamot para sa mataas na presyon ng dugo.","Tumutulong magpababa ng mataas na presyon ng dugo.\nTumutulong protektahan ang puso at mga ugat.\nMaaari ring makatulong sa pagprotekta ng kidneys sa ilang pasyenteng may diabetes."],
+["NEUROBION","08:00","Vitamin B para sa nerves.","Naglalaman ng B vitamins na mahalaga sa normal na paggana ng nerves.\nTumutulong maiwasan o maitama ang kakulangan sa ilang B vitamins.\nMahalaga sa kalusugan ng nervous system."],
+["NEURORITE","10:00","I-edit ang paglalarawan ayon sa label.","Ilagay dito ang eksaktong active ingredients ng iyong NEURORITE (tingnan ang label ng produkto).\nIpapakita ang benepisyo batay lamang sa kumpirmadong ingredients.\nI-edit ang Tagalog na paglalarawan na ito kapag alam mo na ang ingredients."],
+["CLOPIDOGREL","13:00","Gamot na pampanipis ng dugo (anti-platelet).","Tumutulong maiwasan ang pagdikit-dikit ng mga platelet sa dugo.\nBinabawasan ang panganib ng pamumuo ng blood clots.\nTumutulong mabawasan ang panganib ng atake sa puso at stroke sa mga pasyenteng niresetahan nito."],
+["ATORVASTATIN","18:00","Gamot para sa cholesterol.","Tumutulong magpababa ng bad cholesterol o LDL.\nTumutulong kontrolin ang cholesterol.\nBinabawasan ang panganib ng atake sa puso at stroke sa mga angkop na pasyente."]];
+const defMeds=()=>DEF.map((m,i)=>({id:'m'+(i+1),name:m[0],time:m[1],dosage:'',perDose:1,enabled:true,sound:'',desc:m[2],benefits:m[3],start:30,qty:30}));
+let S,P={},tab='home',selDay=null,playing=null,paused=false;
+function load(){let raw='';try{raw=hasN?Native.loadState():localStorage.getItem('mdr')}catch(x){}
+ try{S=JSON.parse(raw)}catch(x){}
+ if(!S||!S.meds)S={meds:defMeds()};
+ S.sounds=S.sounds||[];S.hist=S.hist||{};S.seen=S.seen||[];S.installed=S.installed||dkey(new Date());
+ S.set=Object.assign({snooze:10,repeat:0,volume:100,soundOn:true,remind:true,defaultSound:'',dark:matchMedia('(prefers-color-scheme: dark)').matches},S.set||{})}
+const sp=id=>{const s=S.sounds.find(x=>x.id==id);return s?s.path:''};
+function save(){const full=JSON.stringify(S);
+ if(!hasN){try{localStorage.setItem('mdr',full)}catch(x){}return}
+ const nat={meds:S.meds.map(m=>({id:m.id,name:m.name,dosage:m.dosage,hour:+m.time.slice(0,2),minute:+m.time.slice(3),enabled:m.enabled,sound:sp(m.sound)})),
+  settings:{snooze:+S.set.snooze,repeat:+S.set.repeat,volume:+S.set.volume,soundOn:S.set.soundOn,remind:S.set.remind,defaultSound:sp(S.set.defaultSound)}};
+ try{Native.saveState(full,JSON.stringify(nat))}catch(x){toast('Save error')}}
+function toast(t){const o=$('toast');o.textContent=t;o.style.display='block';clearTimeout(o._t);o._t=setTimeout(()=>o.style.display='none',2200)}
+function closeM(){$('modal').style.display='none'}
+function ask(title,fields,ok,lbl){const f=fields.map(x=>{let i;
+ if(x.type==='select')i=`<select id="f_${x.k}">${x.opts.map(o=>`<option value="${e(o[0])}" ${o[0]==x.val?'selected':''}>${e(o[1])}</option>`).join('')}</select>`;
+ else if(x.type==='textarea')i=`<textarea id="f_${x.k}" rows="7">${e(x.val)}</textarea>`;
+ else i=`<input id="f_${x.k}" type="${x.type||'text'}" ${x.step?`step="${x.step}"`:''} value="${e(x.val)}">`;
+ return `<label>${x.label}</label>${i}`}).join('');
+ $('modal').innerHTML=`<div class="mbox"><h3>${title}</h3>${f}<div class="row"><button class="btn ghost sm" onclick="closeM()">Cancel</button><button class="btn sm" id="mok">${lbl||'Save'}</button></div></div>`;
+ $('modal').style.display='flex';$('mok').onclick=()=>{const v={};fields.forEach(x=>v[x.k]=$('f_'+x.k).value);closeM();ok(v)}}
+function conf(msg,ok){$('modal').innerHTML=`<div class="mbox"><p>${msg}</p><div class="row"><button class="btn ghost sm" onclick="closeM()">Cancel</button><button class="btn red sm" id="mok">Yes</button></div></div>`;$('modal').style.display='flex';$('mok').onclick=()=>{closeM();ok()}}
+const med=id=>S.meds.find(m=>m.id==id);
+const today=()=>dkey(new Date());
+function rec(day,id,mk){S.hist[day]=S.hist[day]||{};if(mk&&!S.hist[day][id])S.hist[day][id]={snoozes:[]};return S.hist[day][id]}
+function stat(m,day){const r=rec(day,m.id);if(r&&r.status)return r.status;const td=today();
+ if(day<S.installed)return'none';if(day>td)return'upcoming';if(day<td)return'missed';
+ const n=new Date();return n.getHours()*60+n.getMinutes()>tmin(m.time)+60?'missed':'pending'}
+function dayStat(day){const ms=S.meds.filter(m=>m.enabled);if(day<S.installed||!ms.length)return'none';const s=ms.map(m=>stat(m,day));
+ if(s.every(x=>x=='taken'))return'taken';if(s.includes('missed'))return'missed';if(s.includes('skipped'))return'skipped';return'upcoming'}
+function markTaken(id,day,ts){day=day||today();const m=med(id);if(!m)return;const r=rec(day,id,1);if(r.status==='taken')return;
+ r.status='taken';r.takenAt=ts||Date.now();m.qty=Math.max(0,+(m.qty-m.perDose).toFixed(2));save()}
+function undo(id){const m=med(id),r=rec(today(),id);if(r&&r.status==='taken')m.qty=+(m.qty+m.perDose).toFixed(2);if(r){delete r.status;delete r.takenAt}save();render()}
+function skip(id){const r=rec(today(),id,1);if(r.status==='taken')return;r.status='skipped';save();render()}
+function applyEvents(list){let ch=false;for(const ev of list){if(S.seen.includes(ev.id))continue;S.seen.push(ev.id);ch=true;
+ const day=dkey(new Date(ev.ts));if(!med(ev.medId))continue;
+ if(ev.type==='taken')markTaken(ev.medId,day,ev.ts);
+ else if(ev.type==='stopped'){rec(day,ev.medId,1).dismissedAt=ev.ts}
+ else if(ev.type==='snooze'){const r=rec(day,ev.medId,1);r.snoozes.push(ev.ts);r.dismissedAt=ev.ts}}
+ if(S.seen.length>300)S.seen=S.seen.slice(-200);if(ch)save()}
+function refreshNative(){if(!hasN)return;try{P=JSON.parse(Native.perms())}catch(x){}try{applyEvents(JSON.parse(Native.drainEvents()))}catch(x){}render()}
+window.onNativeResume=refreshNative;
+window.toast=toast;
+window.onPreviewDone=()=>{playing=null;paused=false;if(tab=='snd')render()};
+window.onSoundImported=j=>{const o=JSON.parse(j);
+ if(o.replaceId){const s=S.sounds.find(x=>x.id==o.replaceId);if(s){if(hasN)Native.deleteFile(s.path);Object.assign(s,{path:o.path,format:o.format,duration:o.duration})}}
+ else S.sounds.push({id:'s'+Date.now(),name:o.name,format:o.format,duration:o.duration,path:o.path});
+ save();render();toast('Sound imported')};
+window.onRestore=t=>{try{const o=JSON.parse(t);if(!o.meds)throw 0;S=o;load2();save();render();toast('Restored')}catch(x){toast('Invalid backup file')}};
+function load2(){S.sounds=S.sounds||[];S.hist=S.hist||{};S.seen=S.seen||[];S.installed=S.installed||today();S.set=Object.assign({snooze:10,repeat:0,volume:100,soundOn:true,remind:true,defaultSound:'',dark:false},S.set||{});document.body.classList.toggle('dark',!!S.set.dark)}
+/* ---- inventory ---- */
+const dl=m=>m.perDose>0?Math.floor(m.qty/m.perDose):0;
+function alertOf(m){const d=dl(m);if(d<=0)return['OUT OF STOCK','red'];if(d<=2)return['URGENT REFILL — '+d+' day(s) left','red'];if(d<=5)return['LOW STOCK — '+d+' days left','org'];if(d<=10)return['Refill reminder — '+d+' days left','blue'];return null}
+/* ---- views ---- */
+const TABS=[['home','🏠','Home'],['sched','⏰','Schedule'],['inv','📦','Inventory'],['snd','🎵','Sounds'],['ben','📖','Benefits'],['hist','📅','History'],['set','⚙️','Settings']];
+function go(t){tab=t;render();$('view').scrollTop=0}
+function nextMed(){const n=Date.now();let best=null;for(const m of S.meds){if(!m.enabled)continue;const d=new Date();d.setHours(+m.time.slice(0,2),+m.time.slice(3),0,0);let t=d.getTime();if(t<=n)t+=864e5;if(!best||t<best.t)best={m,t}}return best}
+function vHome(){const td=today(),ms=S.meds.filter(m=>m.enabled).sort((a,b)=>a.time.localeCompare(b.time));
+ const c={taken:0,pending:0,missed:0,skipped:0};ms.forEach(m=>{const s=stat(m,td);if(c[s]!=null)c[s]++});
+ const pct=ms.length?Math.round(c.taken/ms.length*100):0,nx=nextMed();
+ let h='';
+ if(hasN&&(P.notif===false||P.fs===false||P.bat===false)){h+=`<div class="card" style="border-color:var(--org)"><h3>⚠️ Allow these so alarms ring on time</h3><div class="mut">Without them, the alarm may not appear on the lock screen.</div>
+ ${P.notif===false?'<button class="btn sm org" onclick="Native.requestPerms()">Allow notifications</button> ':''}
+ ${P.fs===false?'<button class="btn sm org" onclick="Native.openFullScreenSettings()">Allow full-screen alarm</button> ':''}
+ ${P.bat===false?'<button class="btn sm org" onclick="Native.openBatterySettings()">Disable battery optimization</button>':''}</div>`}
+ h+=`<div class="card"><div class="mut">NEXT MEDICINE</div>${nx?`<h2>💊 ${e(nx.m.name)}</h2><div>${f12(nx.m.time)}</div><div class="big-n" id="cd">--:--:--</div>`:'<div>No active alarms</div>'}</div>
+ <div class="grid"><div class="card"><div class="big-n">${ms.length}</div><div class="mut">Scheduled</div></div><div class="card"><div class="big-n" style="color:var(--grn)">${c.taken}</div><div class="mut">Taken</div></div>
+ <div class="card"><div class="big-n" style="color:var(--blue)">${c.pending}</div><div class="mut">Pending</div></div><div class="card"><div class="big-n" style="color:var(--red)">${c.missed}</div><div class="mut">Missed</div></div></div>
+ <div class="card" style="margin-top:12px"><div class="row sp"><b>Today's completion</b><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+ const al=S.meds.map(m=>[m,alertOf(m)]).filter(x=>x[1]);
+ if(al.length)h+=`<div class="card"><h3>📦 Supply status</h3>${al.map(([m,a])=>`<div class="al ${a[1]}">${e(m.name)}: ${a[0]}</div>`).join('')}</div>`;
+ else h+=`<div class="card"><h3>📦 Supply status</h3><div class="mut">All medicines have enough stock. ✅</div></div>`;
+ h+='<h2>Today</h2>'+ms.map(m=>{const s=stat(m,td);return `<div class="card"><div class="row sp"><div><b>💊 ${e(m.name)}</b><div class="mut">${f12(m.time)}${m.dosage?' • '+e(m.dosage):''}</div></div><span class="tag ${s}">${s.toUpperCase()}</span></div>
+ <div class="row" style="margin-top:8px">${s==='taken'?`<button class="btn ghost sm" onclick="undo('${m.id}')">Undo</button>`:`<button class="btn sm" onclick="markTaken('${m.id}');render()">✔ Mark as taken</button><button class="btn org sm" onclick="skip('${m.id}')">Skip</button>`}</div></div>`}).join('');
+ return h}
+function vSched(){return `<button class="btn big" onclick="editMed()">+ ADD MEDICINE</button>`+S.meds.slice().sort((a,b)=>a.time.localeCompare(b.time)).map(m=>{const s=S.sounds.find(x=>x.id==m.sound);
+ return `<div class="card"><div class="row sp"><div><b style="font-size:18px">💊 ${e(m.name)}</b><div style="font-size:22px;color:var(--pri);font-weight:800">${f12(m.time)}</div></div>
+ <label class="sw"><input type="checkbox" ${m.enabled?'checked':''} onchange="tog('${m.id}',this.checked)"><span></span></label></div>
+ <div class="mut">Dosage: ${m.dosage?e(m.dosage):'<i>not set — tap Edit</i>'} • ${m.perDose} tab/day<br>Sound: ${s?e(s.name):'Default'}<br>${e(m.desc)}</div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" onclick="editMed('${m.id}')">Edit</button><button class="btn ghost sm" onclick="testA('${m.id}')">Test alarm</button><button class="btn red sm" onclick="delMed('${m.id}')">Remove</button></div></div>`}).join('')+
+ `<button class="btn ghost" onclick="conf('Restore the 5 default medicines and times? History is kept.',()=>{S.meds=defMeds();save();render()})">Restore default schedule</button>`}
+function tog(id,v){med(id).enabled=v;save();render()}
+function testA(id){if(!hasN)return toast('Works only in the Android app');save();Native.testAlarm(id)}
+function delMed(id){conf('Remove this medicine and its alarm?',()=>{S.meds=S.meds.filter(m=>m.id!=id);save();render()})}
+function editMed(id){const m=id?med(id):{name:'',time:'08:00',dosage:'',perDose:1,sound:'',desc:'',enabled:true,benefits:'',start:30,qty:30};
+ ask(id?'Edit medicine':'Add medicine',[{k:'name',label:'Medicine name',val:m.name},{k:'time',label:'Time (repeats every day)',type:'time',val:m.time},
+ {k:'dosage',label:'Dosage (as prescribed by your doctor)',val:m.dosage},{k:'perDose',label:'Tablets taken per day',type:'number',step:'0.5',val:m.perDose},
+ {k:'sound',label:'Alarm sound',type:'select',val:m.sound,opts:[['','Default alarm'],...S.sounds.map(s=>[s.id,s.name])]},{k:'desc',label:'Description',val:m.desc}],v=>{
+ if(!v.name.trim()||!v.time)return toast('Name and time required');
+ const o=Object.assign(m,{name:v.name.trim().toUpperCase(),time:v.time,dosage:v.dosage.trim(),perDose:Math.max(.5,+v.perDose||1),sound:v.sound,desc:v.desc});
+ if(!id){o.id='m'+Date.now();S.meds.push(o)}save();render()})}
+function vInv(){return S.meds.map(m=>{const a=alertOf(m),d=dl(m),pct=m.start?Math.max(0,Math.min(100,m.qty/m.start*100)):0,rf=new Date(Date.now()+d*864e5);
+ return `<div class="card"><h3>💊 ${e(m.name)}</h3>${a?`<div class="al ${a[1]}">${a[0]}</div>`:''}
+ <div class="bar"><i style="width:${pct}%;background:${d<=5?'var(--red)':d<=10?'var(--org)':'var(--pri)'}"></i></div>
+ <div class="mut" style="line-height:1.7">Starting quantity: <b>${m.start}</b><br>Available: <b>${m.qty}</b> tablets<br>Daily dosage: <b>${m.perDose}</b> tablet(s)<br>Consumed: <b>${Math.max(0,+(m.start-m.qty).toFixed(2))}</b><br>Days left: <b>${d}</b><br>Estimated refill date: <b>${rf.toLocaleDateString()}</b></div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" onclick="invEdit('${m.id}','qty','Remaining quantity')">Edit remaining</button><button class="btn sm" onclick="invEdit('${m.id}','start','Starting quantity')">Edit start</button>
+ <button class="btn sm blue" onclick="refill('${m.id}')">+ Add refill</button><button class="btn sm ghost" onclick="invEdit('${m.id}','perDose','Daily dosage (tablets/day)')">Daily dose</button>
+ <button class="btn sm org" onclick="resetInv('${m.id}')">Reset to 30 days</button></div></div>`}).join('')}
+function invEdit(id,k,l){const m=med(id);ask(l,[{k:'v',label:l,type:'number',step:'0.5',val:m[k]}],v=>{const n=+v.v;if(isNaN(n)||n<0||(k=='perDose'&&n<=0))return toast('Invalid number');m[k]=n;save();render()})}
+function refill(id){const m=med(id);ask('Add purchased tablets',[{k:'v',label:'Tablets added',type:'number',val:30}],v=>{const n=+v.v;if(!(n>0))return;m.qty+=n;m.start=Math.max(m.start,m.qty);save();render()})}
+function resetInv(id){const m=med(id);conf('Reset supply to 30 days? History is not deleted.',()=>{m.qty=m.start=30*m.perDose;save();render()})}
+/* ---- sounds ---- */
+function vSnd(){const d=S.set;return `<button class="btn big" onclick="imp('')">+ IMPORT ALARM SOUND</button>
+ <div class="card"><h3>Sound settings</h3>
+ <div class="row sp"><span>Alarm sound enabled</span><label class="sw"><input type="checkbox" ${d.soundOn?'checked':''} onchange="S.set.soundOn=this.checked;save()"><span></span></label></div>
+ <label>Default alarm sound</label><select onchange="S.set.defaultSound=this.value;save()"><option value="">System alarm</option>${S.sounds.map(s=>`<option value="${s.id}" ${d.defaultSound==s.id?'selected':''}>${e(s.name)}</option>`).join('')}</select>
+ <label>Alarm volume: <b id="vl">${d.volume}</b>%</label><input type="range" min="10" max="100" value="${d.volume}" oninput="$('vl').textContent=this.value;S.set.volume=+this.value" onchange="save()">
+ <div class="mut">Also raise your phone's Alarm volume. Imported files are copied inside the app, so they stay even if the original is deleted.</div></div>
+ <h2>ALARM SOUND LIBRARY</h2>`+(S.sounds.length?S.sounds.map(s=>{const using=S.meds.filter(m=>m.sound==s.id).map(m=>m.name).join(', ');const on=playing==s.id;
+ return `<div class="card"><b>🎵 ${e(s.name)}</b><div class="mut">${e(s.format)} • ${fdur(s.duration)}${using?' • Used by: '+e(using):''}</div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" onclick="pl('${s.id}')">${on&&!paused?'⏸ PAUSE':'▶ PLAY'}</button><button class="btn sm blue" onclick="assign('${s.id}')">Assign</button>
+ <button class="btn sm ghost" onclick="ren('${s.id}')">Rename</button><button class="btn sm ghost" onclick="imp('${s.id}')">Replace</button><button class="btn sm red" onclick="delS('${s.id}')">Delete</button></div></div>`}).join(''):'<div class="card mut">No sounds yet. Tap IMPORT ALARM SOUND and choose an MP3, WAV, M4A or AAC file from your phone.</div>')}
+function imp(id){if(!hasN)return toast('Works only in the Android app');Native.pickSound(id)}
+function pl(id){const s=S.sounds.find(x=>x.id==id);if(!hasN)return;
+ if(playing==id){if(paused){Native.resumeSound();paused=false}else{Native.pauseSound();paused=true}}else{Native.playSound(s.path);playing=id;paused=false}render()}
+function ren(id){const s=S.sounds.find(x=>x.id==id);ask('Rename sound',[{k:'n',label:'Name',val:s.name}],v=>{if(v.n.trim()){s.name=v.n.trim();save();render()}})}
+function assign(id){ask('Assign sound to medicine',[{k:'m',label:'Medicine',type:'select',val:'',opts:[['__all','All medicines'],...S.meds.map(m=>[m.id,m.name])]}],v=>{
+ if(v.m=='__all')S.meds.forEach(m=>m.sound=id);else med(v.m).sound=id;save();render();toast('Assigned')},'Assign')}
+function delS(id){conf('Delete this sound? Medicines using it will return to the default alarm.',()=>{const s=S.sounds.find(x=>x.id==id);if(hasN){Native.stopSound();Native.deleteFile(s.path)}playing=null;
+ S.sounds=S.sounds.filter(x=>x.id!=id);S.meds.forEach(m=>{if(m.sound==id)m.sound=''});if(S.set.defaultSound==id)S.set.defaultSound='';save();render()})}
+/* ---- benefits ---- */
+function vBen(){return S.meds.map(m=>`<div class="card"><div class="row sp"><h3>💊 ${e(m.name)} – ${f12(m.time)}</h3><button class="btn sm ghost" onclick="editBen('${m.id}')">Edit</button></div>
+ <b>Mga pakinabang:</b><ul class="b">${(m.benefits||'').split('\n').filter(x=>x.trim()).map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>`).join('')+`<div class="card" style="border-color:var(--org)"><b>Paalala</b><p class="mut">${DISCLAIMER}</p></div>`}
+function editBen(id){const m=med(id);ask('Edit benefits (isang linya bawat punto)',[{k:'b',label:'Mga pakinabang',type:'textarea',val:m.benefits}],v=>{m.benefits=v.b;save();render()})}
+/* ---- history ---- */
+const COL={taken:'var(--grn)',upcoming:'var(--blue)',skipped:'var(--org)',missed:'var(--red)',none:'var(--gray)'};
+function vHist(){const days=[];for(let i=29;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d)}
+ selDay=selDay||today();let g=['S','M','T','W','T','F','S'].map(x=>`<div class="h">${x}</div>`).join('');
+ for(let i=0;i<days[0].getDay();i++)g+='<div style="background:none"></div>';
+ days.forEach(d=>{const k=dkey(d);g+=`<div class="${k==selDay?'sel':''}" style="background:${COL[dayStat(k)]}" onclick="selDay='${k}';render()">${d.getDate()}</div>`});
+ const dd=new Date(selDay+'T00:00:00');
+ return `<div class="card"><h3>Last 30 days</h3><div class="cal">${g}</div><div class="mut" style="margin-top:8px"><span class="dot" style="background:var(--grn);margin-left:0"></span>Taken<span class="dot" style="background:var(--blue)"></span>Upcoming<span class="dot" style="background:var(--org)"></span>Skipped<span class="dot" style="background:var(--red)"></span>Missed</div></div>
+ <h2>${dd.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>`+S.meds.filter(m=>m.enabled).sort((a,b)=>a.time.localeCompare(b.time)).map(m=>{const s=stat(m,selDay),r=rec(selDay,m.id)||{};
+ return `<div class="card"><div class="row sp"><b>💊 ${e(m.name)}</b><span class="tag ${s}">${s.toUpperCase()}</span></div><div class="mut">Scheduled: ${f12(m.time)}<br>Taken at: ${ftime(r.takenAt)}<br>Alarm dismissed: ${ftime(r.dismissedAt)}<br>Snoozed: ${(r.snoozes||[]).length?r.snoozes.map(ftime).join(', '):'—'}</div></div>`}).join('')}
+/* ---- settings ---- */
+function vSet(){const d=S.set;return `<div class="card"><div class="row sp"><span>All alarms enabled</span><label class="sw"><input type="checkbox" ${d.remind?'checked':''} onchange="S.set.remind=this.checked;save()"><span></span></label></div>
+ <div class="row sp" style="margin-top:10px"><span>Dark mode</span><label class="sw"><input type="checkbox" ${d.dark?'checked':''} onchange="S.set.dark=this.checked;document.body.classList.toggle('dark',this.checked);save()"><span></span></label></div>
+ <label style="margin-top:10px;display:block">Snooze duration</label><select onchange="S.set.snooze=+this.value;save()">${[5,10,15].map(n=>`<option value="${n}" ${d.snooze==n?'selected':''}>${n} minutes</option>`).join('')}</select>
+ <label>Repeat if not answered (up to 3 times)</label><select onchange="S.set.repeat=+this.value;save()">${[[0,'Off'],[5,'Every 5 minutes'],[10,'Every 10 minutes'],[15,'Every 15 minutes']].map(o=>`<option value="${o[0]}" ${d.repeat==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
+ <div class="card"><h3>Permissions</h3><div class="mut">Notifications: ${P.notif===false?'❌':'✅'} • Full-screen alarm: ${P.fs===false?'❌':'✅'} • Battery unrestricted: ${P.bat===false?'❌':'✅'}</div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" onclick="hasN&&Native.requestPerms()">Notifications</button><button class="btn sm" onclick="hasN&&Native.openFullScreenSettings()">Full-screen</button><button class="btn sm" onclick="hasN&&Native.openBatterySettings()">Battery</button></div></div>
+ <div class="card"><h3>Backup &amp; restore</h3><div class="mut">Saves medicines, inventory, settings and history to a file. Sound files themselves are not included — re-import them after restoring.</div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" onclick="backup()">Save backup</button><button class="btn sm ghost" onclick="hasN?Native.openBackup():toast('Android only')">Restore backup</button></div></div>
+ <div class="card"><p class="mut">${DISCLAIMER}</p></div>`}
+function backup(){const t=JSON.stringify(S,null,1);if(hasN)Native.saveBackup(t);else toast('Android only')}
+function render(){document.body.classList.toggle('dark',!!S.set.dark);
+ $('nav').innerHTML=TABS.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="go('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join('');
+ const v={home:vHome,sched:vSched,inv:vInv,snd:vSnd,ben:vBen,hist:vHist,set:vSet}[tab];const sc=$('view').scrollTop;$('view').innerHTML=v();$('view').scrollTop=sc;tick()}
+function tick(){const n=new Date();$('clk').textContent=n.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+' • '+n.toLocaleTimeString();
+ const c=$('cd');if(c){const x=nextMed();if(x){const s=Math.max(0,Math.floor((x.t-Date.now())/1000));c.textContent=p2(Math.floor(s/3600))+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)}}}
+load();load2();save();refreshNative();render();setInterval(tick,1000);
+</script></body></html>
